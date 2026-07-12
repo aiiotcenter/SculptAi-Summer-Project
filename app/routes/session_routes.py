@@ -12,7 +12,7 @@ def test_function():
 
 @session_bp.route('/api/session',methods=['POST'])
 
-def new_sesssion():
+def new_session():
     session_id = request.cookies.get('session_id')
 
     if session_id == None:
