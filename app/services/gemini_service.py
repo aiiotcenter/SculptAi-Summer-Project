@@ -7,7 +7,7 @@ def generate_image(prompt):
 
     filename = f"data_{uuid.uuid4()}.png"
     source = os.path.join(project_root,'static','place_holder.png')
-    destination = os.path.join(project_root,'static','uploads',filename)
+    destination = os.path.normpath(os.path.join(project_root,'static','uploads',filename))
 
     shutil.copy(source,destination)
 
