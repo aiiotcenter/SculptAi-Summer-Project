@@ -13,4 +13,3 @@ def generate_image(prompt):
 
     return destination
 
-generate_image("")
