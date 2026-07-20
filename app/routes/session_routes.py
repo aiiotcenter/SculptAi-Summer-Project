@@ -1,7 +1,9 @@
-from flask import Blueprint as BP, request,make_response
+from flask import Blueprint as BP,jsonify, abort,request,make_response
 import uuid
 from app.models.session import Session
 from app.db import db
+from app.models.generation import Generation
+
 
 session_bp = BP('session',__name__)
 
@@ -28,4 +30,22 @@ def new_session():
     else:
         return session_id
 
-    
+
+@session_bp.route('/api/session/generations', methods=['GET'])
+def get_generations():
+
+    session_id = request.cookies.get('session_id')
+    if session_id == None:
+        abort(400)
+    all_generations = Generation.query.filter_by(session_ID=session_id).all()
+    generations_list = [
+        {
+            "generation_id": i.generation_ID,
+            "name": i.name,
+            "is_favorite": i.is_favorite,
+            "created_at": i.created_at
+        }
+        for i in all_generations
+    ]
+
+    return jsonify(generations_list)

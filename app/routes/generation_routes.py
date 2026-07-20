@@ -24,10 +24,10 @@ def new_generation():
 
 @generation_bp.route('/api/generation/<int:generation_id>', methods=['GET'])
 def generations(generation_id):
-    generation = Generation.query.get(generation_id)
-    
     if generation is None:
         abort(404)
+    
+    generation = Generation.query.get(generation_id)
     
     iterations = Iteration.query.filter_by(generation_ID = generation_id).all()
     iterations_list = [
@@ -47,3 +47,33 @@ def generations(generation_id):
     "is_favorite": generation.is_favorite,
     "iterations": iterations_list
 }
+
+@generation_bp.route('/api/generation/<int:generation_id>/favorite',methods = ['PATCH'])
+def set_favorite(generation_id):
+
+    generation = Generation.query.get(generation_id)
+
+    if generation is None:
+        abort(404)
+    
+    generation.is_favorite = not generation.is_favorite
+    
+    db.session.commit()
+    return {"message": "ok", "is_favorite": generation.is_favorite}
+
+@generation_bp.route('/api/generation/<int:generation_id>',methods=['DELETE'])
+def delete_generation(generation_id):
+    generation = Generation.query.get(generation_id)
+
+    if generation is None:
+        abort(404)
+
+    child_iterations = Iteration.query.filter_by(generation_ID = generation_id).all()
+    
+    for iteration in child_iterations:
+        db.session.delete(iteration)
+    db.session.delete(generation)
+    db.session.commit()
+
+    return{'message':'Generation deleted'}
+    
