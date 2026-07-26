@@ -1,4 +1,4 @@
-from flask import Blueprint as BP,jsonify, abort,request,make_response
+from flask import Blueprint as BP,jsonify,render_template, abort,request,make_response
 import uuid
 from app.models.session import Session
 from app.db import db
@@ -7,9 +7,9 @@ from app.models.generation import Generation
 
 session_bp = BP('session',__name__)
 
-@session_bp.route('/tester')
-def test_function():
-    return "Hey"
+@session_bp.route('/')
+def index():
+    return render_template('index.html')
 
 
 @session_bp.route('/api/session',methods=['POST'])

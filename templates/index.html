@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div id="app">
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar">
+        <div id="sidebar-header">
+            <span id="app-title">Sculpt AI</span>
+            <button id="theme-toggle" title="Toggle theme">☀</button>
+        </div>
+
+        <button id="new-conversation" class="active">
+            <span class="btn-icon">+</span>
+            New Sculpture
+        </button>
+
+        <div id="conversations-list">
+            <!-- Populated by JS -->
+        </div>
+    </aside>
+
+    <!-- MAIN AREA -->
+    <main id="main">
+
+        <!-- EMPTY STATE (shown when no active generation) -->
+        <div id="empty-state">
+            <div id="empty-icon">◈</div>
+            <h2>What would you like to sculpt today?</h2>
+            <p>Describe anything — a creature, object, or scene — and watch it come to life in 3D.</p>
+        </div>
+
+        <!-- CHAT/ITERATION AREA (hidden until generation starts) -->
+        <div id="chat-area" style="display:none">
+            <!-- Iteration cards rendered here by JS -->
+        </div>
+
+        <!-- 3D VIEWER (hidden until sculpture exists) -->
+        <div id="viewer-area" style="display:none">
+            <div id="model-viewer-container">
+                <!-- model-viewer element injected by JS -->
+            </div>
+            <div id="download-buttons">
+                <button id="download-glb">Download GLB</button>
+                <button id="download-stl">Download STL</button>
+            </div>
+        </div>
+
+        <!-- SPINNER -->
+        <div id="spinner" style="display:none">
+            <div id="spinner-ring"></div>
+            <span id="spinner-label">Generating...</span>
+        </div>
+
+        <!-- INPUT AREA -->
+        <div id="input-area">
+            <div id="iteration-counter" style="display:none">
+                <span id="iteration-count">0</span>/3 iterations used
+            </div>
+            <div id="input-row">
+                <textarea 
+                    id="prompt-input" 
+                    placeholder="Describe your sculpture..."
+                    rows="1"
+                ></textarea>
+                <button id="generate-btn">Generate</button>
+            </div>
+            <div id="action-buttons" style="display:none">
+                <button id="convert-btn">Convert to 3D →</button>
+            </div>
+        </div>
+
+    </main>
+
+</div>
+{% endblock %}
