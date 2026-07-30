@@ -159,13 +159,20 @@ function updateIterationCounter(count) {
 
 function renderSculptureViewer(sculptureUrl, stlUrl) {
     const viewerArea = document.getElementById('viewer-area');
-    document.getElementById('model-viewer-container').innerHTML = `
-        <p style="color:var(--text-muted);font-size:0.85rem;">
-            3D model ready — download below to view in a slicer or 3D viewer
-        </p>
-        <p style="color:var(--accent);font-size:0.78rem;margin-top:6px;">
-            ✓ Conversation complete
-        </p>
+    const container = document.getElementById('model-viewer-container');
+
+    // Get just the filename to build the correct URL
+    const glbFilename = getFilename(sculptureUrl);
+
+    container.innerHTML = `
+        <model-viewer
+            src="/static/uploads/${glbFilename}"
+            alt="Generated 3D sculpture"
+            auto-rotate
+            camera-controls
+            style="width:100%; height:300px; background:var(--bg-3); border-radius:var(--radius);"
+        ></model-viewer>
+        <p style="color:var(--accent);font-size:0.78rem;margin-top:8px;">✓ Conversation complete</p>
     `;
 
     const glbBtn = document.getElementById('download-glb');
@@ -173,7 +180,7 @@ function renderSculptureViewer(sculptureUrl, stlUrl) {
 
     glbBtn.onclick = () => {
         const a = document.createElement('a');
-        a.href = sculptureUrl;
+        a.href = `/static/uploads/${glbFilename}`;
         a.download = 'sculpture.glb';
         a.click();
         glbBtn.textContent = 'Downloaded ✓';

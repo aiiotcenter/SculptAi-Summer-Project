@@ -78,3 +78,34 @@ def delete_generation(generation_id):
 
     return{'message':'Generation deleted'}
     
+@generation_bp.route('/api/generation/<int:generation_id>/sculpture', methods=['POST'])
+def create_sculpture(generation_id):
+    generation = Generation.query.get(generation_id)
+
+    if generation is None:
+        abort(404)
+
+    if generation.sculpture_url:
+        abort(403)
+
+    data = request.get_json()
+    iteration_id = data.get('iteration_id') if data else None
+
+    if not iteration_id:
+        abort(400)
+
+    iteration = Iteration.query.get(iteration_id)
+    if iteration is None:
+        abort(404)
+
+    from app.services.meshy_service import generate_sculpture
+    result = generate_sculpture(iteration.image_url)
+
+    generation.sculpture_url = result['sculpture_url']
+    generation.stl_url = result['stl_url']
+    db.session.commit()
+
+    return {
+        "sculpture_url": result['sculpture_url'],
+        "stl_url": result['stl_url']
+    }
