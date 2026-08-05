@@ -1,76 +1,715 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sculpt AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+    <style>
+        :root {
+            --bg:      #0f0f0f;
+            --bg2:     #1a1a1a;
+            --bg3:     #252525;
+            --border:  #2e2e2e;
+            --text:    #e8e8e8;
+            --muted:   #777;
+            --accent:  #7c6af7;
+            --accent2: #6b59e8;
+            --danger:  #e05252;
+            --green:   #4caf82;
+            --sidebar: 260px;
+            --r:       10px;
+        }
+        [data-theme="light"] {
+            --bg: #f0f0f0; --bg2: #fff; --bg3: #e5e5e5;
+            --border: #d0d0d0; --text: #1a1a1a; --muted: #666;
+        }
 
-{% block content %}
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        #app { display: flex; width: 100%; height: 100vh; overflow: hidden; }
+
+        /* ── SIDEBAR ── */
+        #sidebar {
+            width: var(--sidebar);
+            flex-shrink: 0;
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 14px 10px;
+            gap: 8px;
+            overflow-y: auto;
+        }
+        #sidebar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        #app-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+        #theme-toggle {
+            background: none; border: none; color: var(--muted);
+            font-size: 1rem; cursor: pointer; padding: 4px 6px;
+            border-radius: 6px;
+        }
+        #theme-toggle:hover { background: var(--bg3); color: var(--text); }
+
+        #new-btn {
+            display: flex; align-items: center; gap: 8px;
+            width: 100%; padding: 10px 12px;
+            background: var(--bg3); border: none;
+            border-radius: var(--r); color: var(--text);
+            font-size: 0.875rem; font-weight: 500;
+            cursor: pointer; text-align: left;
+            transition: background 0.15s;
+        }
+        #new-btn:hover, #new-btn.active { background: var(--accent); color: #fff; }
+
+        #convo-list { display: flex; flex-direction: column; gap: 3px; }
+
+        .convo-item {
+            display: flex; align-items: center;
+            padding: 8px 10px; border-radius: var(--r);
+            cursor: pointer; font-size: 0.83rem; color: var(--muted);
+            transition: background 0.1s, color 0.1s; gap: 4px;
+            min-width: 0;
+        }
+        .convo-item:hover { background: var(--bg3); color: var(--text); }
+        .convo-item.active { background: var(--bg3); color: var(--text); }
+        .convo-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .convo-actions { display: flex; gap: 4px; flex-shrink: 0; opacity: 0; transition: opacity 0.1s; }
+        .convo-item:hover .convo-actions { opacity: 1; }
+        .convo-item.starred .convo-star-btn { color: gold; opacity: 1; }
+        .convo-action-btn {
+            background: none; border: none; cursor: pointer;
+            font-size: 0.75rem; padding: 2px 4px; border-radius: 4px;
+            color: var(--muted); transition: color 0.1s, background 0.1s;
+        }
+        .convo-action-btn:hover { background: var(--bg); }
+        .convo-star-btn:hover { color: gold; }
+        .convo-trash-btn:hover { color: var(--danger); }
+
+        /* ── MAIN ── */
+        #main {
+            flex: 1; min-width: 0;
+            display: flex; flex-direction: column;
+            height: 100vh; overflow: hidden;
+        }
+
+        /* ── WELCOME ── */
+        #welcome {
+            flex: 1; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 14px; text-align: center; padding: 40px;
+        }
+        #welcome-icon { font-size: 2.8rem; color: var(--accent); opacity: 0.65; }
+        #welcome h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.45rem; font-weight: 500; }
+        #welcome p { color: var(--muted); font-size: 0.88rem; max-width: 360px; line-height: 1.6; }
+
+        /* ── CHAT ── */
+        #chat {
+            flex: 1; min-height: 0; overflow-y: auto;
+            padding: 28px 36px;
+            display: none; flex-direction: column; gap: 24px;
+        }
+
+        .iter-card {
+            background: var(--bg2); border: 1px solid var(--border);
+            border-radius: var(--r); overflow: visible;
+            max-width: 540px; width: 100%;
+            transition: border-color 0.15s;
+            position: relative;
+        }
+        .iter-card.selected-for-3d {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(124,106,247,0.3);
+        }
+        .iter-header {
+            display: flex; align-items: flex-start;
+            justify-content: space-between;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            gap: 8px;
+        }
+        .iter-prompt {
+            font-size: 0.81rem; color: var(--muted);
+            font-style: italic; flex: 1;
+        }
+        .iter-card-actions { display: flex; gap: 6px; flex-shrink: 0; }
+        .iter-card-btn {
+            background: var(--bg3); border: 1px solid var(--border);
+            border-radius: 6px; cursor: pointer; color: var(--muted);
+            font-size: 0.72rem; padding: 3px 8px;
+            transition: all 0.15s; white-space: nowrap;
+        }
+        .iter-card-btn:hover { background: var(--bg); color: var(--text); }
+        .iter-card-btn.use-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .iter-card-btn.use-btn.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .iter-img {
+            width: 100%; height: auto; display: block;
+            background: var(--bg3);
+            border-radius: 0 0 var(--r) var(--r);
+        }
+        .iter-label {
+            padding: 7px 14px; font-size: 0.73rem; color: var(--muted);
+            border-top: 1px solid var(--border);
+        }
+
+        /* ── VIEWER ── */
+        #viewer {
+            flex-shrink: 0; border-top: 1px solid var(--border);
+            padding: 14px 36px; display: none;
+            flex-direction: column; gap: 10px; max-height: 360px;
+        }
+        #viewer-box {
+            height: 260px; background: var(--bg3);
+            border-radius: var(--r); border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        #viewer-box model-viewer { width: 100%; height: 100%; }
+        #viewer-label {
+            font-size: 0.78rem; color: var(--accent); font-weight: 500;
+        }
+        #dl-btns { display: flex; gap: 8px; }
+        .dl-btn {
+            padding: 7px 16px; background: var(--bg3);
+            border: 1px solid var(--border); border-radius: var(--r);
+            color: var(--text); font-size: 0.81rem; cursor: pointer;
+            transition: background 0.15s;
+        }
+        .dl-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+        /* ── SPINNER ── */
+        #spinner {
+            flex-shrink: 0; display: none; align-items: center;
+            gap: 10px; padding: 10px 36px; color: var(--muted); font-size: 0.84rem;
+        }
+        #spin-ring {
+            width: 16px; height: 16px;
+            border: 2px solid var(--border); border-top-color: var(--accent);
+            border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── INPUT BAR ── */
+        #input-bar {
+            flex-shrink: 0; border-top: 1px solid var(--border);
+            padding: 14px 36px 20px; background: var(--bg);
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        #iter-counter { font-size: 0.76rem; color: var(--muted); display: none; }
+        #iter-num { color: var(--accent); font-weight: 600; }
+        #input-row {
+            display: flex; gap: 10px; align-items: flex-end;
+            background: var(--bg2); border: 1px solid var(--border);
+            border-radius: var(--r); padding: 10px 12px;
+        }
+        #prompt {
+            flex: 1; background: none; border: none; outline: none;
+            color: var(--text); font-family: 'Inter', sans-serif;
+            font-size: 0.9rem; line-height: 1.5; resize: none;
+            max-height: 120px; overflow-y: auto;
+        }
+        #prompt::placeholder { color: var(--muted); }
+        #gen-btn {
+            padding: 8px 18px; background: var(--accent); color: #fff;
+            border: none; border-radius: 8px; font-size: 0.875rem;
+            font-weight: 500; cursor: pointer; flex-shrink: 0;
+            transition: background 0.15s;
+        }
+        #gen-btn:hover { background: var(--accent2); }
+        #gen-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        #convert-row { display: none; align-items: center; gap: 10px; }
+        #selected-label { font-size: 0.78rem; color: var(--muted); flex: 1; }
+        #convert-btn {
+            padding: 9px 18px; background: var(--bg3);
+            border: 1px solid var(--border); border-radius: var(--r);
+            color: var(--text); font-size: 0.875rem; font-weight: 500;
+            cursor: pointer; transition: background 0.15s;
+        }
+        #convert-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+        #convert-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* ── MISC ── */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        .error-msg { color: var(--danger); font-size: 0.78rem; }
+    </style>
+</head>
+<body>
 <div id="app">
 
-    <!-- SIDEBAR -->
     <aside id="sidebar">
         <div id="sidebar-header">
             <span id="app-title">Sculpt AI</span>
-            <button id="theme-toggle" title="Toggle theme">☀</button>
+            <button id="theme-toggle">☀</button>
         </div>
-
-        <button id="new-conversation" class="active">
-            <span class="btn-icon">+</span>
-            New Sculpture
-        </button>
-
-        <div id="conversations-list">
-            <!-- Populated by JS -->
-        </div>
+        <button id="new-btn" class="active">+ New Sculpture</button>
+        <div id="convo-list"></div>
     </aside>
 
-    <!-- MAIN AREA -->
     <main id="main">
 
-        <!-- EMPTY STATE (shown when no active generation) -->
-        <div id="empty-state">
-            <div id="empty-icon">◈</div>
+        <div id="welcome">
+            <div id="welcome-icon">◈</div>
             <h2>What would you like to sculpt today?</h2>
             <p>Describe anything — a creature, object, or scene — and watch it come to life in 3D.</p>
         </div>
 
-        <!-- CHAT/ITERATION AREA (hidden until generation starts) -->
-        <div id="chat-area" style="display:none">
-            <!-- Iteration cards rendered here by JS -->
-        </div>
+        <div id="chat"></div>
 
-        <!-- 3D VIEWER (hidden until sculpture exists) -->
-        <div id="viewer-area" style="display:none">
-            <div id="model-viewer-container">
-                <!-- model-viewer element injected by JS -->
-            </div>
-            <div id="download-buttons">
-                <button id="download-glb">Download GLB</button>
-                <button id="download-stl">Download STL</button>
+        <div id="viewer">
+            <div id="viewer-box"></div>
+            <div id="viewer-label">✓ Conversation complete</div>
+            <div id="dl-btns">
+                <button class="dl-btn" id="dl-glb">Download GLB</button>
+                <button class="dl-btn" id="dl-stl">Download STL</button>
             </div>
         </div>
 
-        <!-- SPINNER -->
-        <div id="spinner" style="display:none">
-            <div id="spinner-ring"></div>
-            <span id="spinner-label">Generating...</span>
+        <div id="spinner">
+            <div id="spin-ring"></div>
+            <span id="spin-label">Generating...</span>
         </div>
 
-        <!-- INPUT AREA -->
-        <div id="input-area">
-            <div id="iteration-counter" style="display:none">
-                <span id="iteration-count">0</span>/3 iterations used
-            </div>
+        <div id="input-bar">
+            <div id="iter-counter"><span id="iter-num">0</span>/3 iterations used</div>
             <div id="input-row">
-                <textarea 
-                    id="prompt-input" 
-                    placeholder="Describe your sculpture..."
-                    rows="1"
-                ></textarea>
-                <button id="generate-btn">Generate</button>
+                <textarea id="prompt" placeholder="Describe your sculpture..." rows="1"></textarea>
+                <button id="gen-btn">Generate</button>
             </div>
-            <div id="action-buttons" style="display:none">
-                <button id="convert-btn">Convert to 3D →</button>
+            <div id="convert-row">
+                <span id="selected-label">Select an image above to convert →</span>
+                <button id="convert-btn" disabled>Convert to 3D</button>
             </div>
         </div>
 
     </main>
-
 </div>
-{% endblock %}
+
+<script>
+// ── STATE ──
+const S = {
+    sessionId: null,
+    genId: null,
+    iterCount: 0,
+    locked: false,
+    loading: false,
+    selectedIterId: null  // which iteration the user picked to convert
+};
+
+const el = id => document.getElementById(id);
+const fname = path => path.split(/[\\/]/).pop();
+
+// ── API ──
+const api = {
+    async session() {
+        const r = await fetch('/api/session', { method: 'POST', credentials: 'include' });
+        return (await r.text()).trim();
+    },
+    async generations() {
+        const r = await fetch('/api/session/generations', { credentials: 'include' });
+        return r.json();
+    },
+    async generation(id) {
+        const r = await fetch(`/api/generation/${id}`, { credentials: 'include' });
+        return r.json();
+    },
+    async newGeneration() {
+        const r = await fetch('/api/generation', { method: 'POST', credentials: 'include' });
+        return parseInt((await r.text()).trim());
+    },
+    async iterate(genId, prompt) {
+        const r = await fetch(`/api/generation/${genId}/iterate`, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt })
+        });
+        if (!r.ok) { const t = await r.text(); throw new Error(t); }
+        return r.json();
+    },
+    async sculpture(genId, iterId) {
+        const r = await fetch(`/api/generation/${genId}/sculpture`, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ iteration_id: iterId })
+        });
+        if (!r.ok) throw new Error('Sculpture generation failed');
+        return r.json();
+    },
+    async favorite(id) {
+        const r = await fetch(`/api/generation/${id}/favorite`, { method: 'PATCH', credentials: 'include' });
+        return r.json();
+    },
+    async delete(id) {
+        await fetch(`/api/generation/${id}`, { method: 'DELETE', credentials: 'include' });
+    }
+};
+
+// ── SOUND ──
+function beep() {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.setValueAtTime(520, ctx.currentTime);
+        o.frequency.setValueAtTime(700, ctx.currentTime + 0.12);
+        g.gain.setValueAtTime(0.12, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        o.start(); o.stop(ctx.currentTime + 0.4);
+    } catch(e) {}
+}
+
+function spinner(on, label = 'Generating...') {
+    el('spinner').style.display = on ? 'flex' : 'none';
+    el('spin-label').textContent = label;
+}
+
+function showError(msg) {
+    let e = document.querySelector('.error-msg');
+    if (!e) {
+        e = document.createElement('p');
+        e.className = 'error-msg';
+        el('input-bar').prepend(e);
+    }
+    e.textContent = msg;
+    setTimeout(() => e.remove(), 4000);
+}
+
+// ── SELECT ITERATION FOR 3D ──
+function selectIteration(iterId, imageUrl) {
+    // Deselect all
+    document.querySelectorAll('.iter-card').forEach(c => c.classList.remove('selected-for-3d'));
+    document.querySelectorAll('.use-btn').forEach(b => { b.textContent = 'Use this'; b.classList.remove('selected'); });
+
+    S.selectedIterId = iterId;
+
+    // Highlight selected card
+    const card = document.querySelector(`.iter-card[data-iter-id="${iterId}"]`);
+    if (card) {
+        card.classList.add('selected-for-3d');
+        const btn = card.querySelector('.use-btn');
+        if (btn) { btn.textContent = '✓ Selected'; btn.classList.add('selected'); }
+    }
+
+    // Update convert row
+    el('selected-label').textContent = 'Ready to convert selected image →';
+    el('convert-btn').disabled = false;
+}
+
+// ── RENDER SIDEBAR ──
+function renderSidebar(gens) {
+    const list = el('convo-list');
+    list.innerHTML = '';
+    gens.forEach(g => {
+        const item = document.createElement('div');
+        item.className = 'convo-item' +
+            (g.generation_id === S.genId ? ' active' : '') +
+            (g.is_favorite ? ' starred' : '');
+        item.dataset.id = g.generation_id;
+        item.innerHTML = `
+            <span class="convo-name">${g.name || 'Untitled'}</span>
+            <div class="convo-actions">
+                <button class="convo-action-btn convo-star-btn" title="Favorite">★</button>
+                <button class="convo-action-btn convo-trash-btn" title="Delete">🗑</button>
+            </div>
+        `;
+
+        // Star
+        item.querySelector('.convo-star-btn').addEventListener('click', async e => {
+            e.stopPropagation();
+            await api.favorite(g.generation_id);
+            item.classList.toggle('starred');
+        });
+
+        // Trash
+        item.querySelector('.convo-trash-btn').addEventListener('click', async e => {
+            e.stopPropagation();
+            if (!confirm(`Delete "${g.name || 'this sculpture'}"?`)) return;
+            await api.delete(g.generation_id);
+            if (S.genId === g.generation_id) reset();
+            const updated = await api.generations();
+            renderSidebar(updated);
+        });
+
+        // Click to load
+        item.addEventListener('click', async () => {
+            if (parseInt(item.dataset.id) === S.genId) return;
+            await loadGen(g.generation_id);
+            document.querySelectorAll('.convo-item').forEach(i =>
+                i.classList.toggle('active', parseInt(i.dataset.id) === S.genId));
+            el('new-btn').classList.remove('active');
+        });
+
+        list.appendChild(item);
+    });
+}
+
+// ── RENDER CARD ──
+function renderCard(iter) {
+    const chat = el('chat');
+    const card = document.createElement('div');
+    card.className = 'iter-card';
+    card.dataset.iterId = iter.iteration_id;
+
+    const imgFile = fname(iter.image_url);
+
+    card.innerHTML = `
+        <div class="iter-header">
+            <div class="iter-prompt">"${iter.prompt}"</div>
+            <div class="iter-card-actions">
+                <button class="iter-card-btn dl-img-btn" data-src="/static/uploads/${imgFile}" data-name="iteration-${iter.iteration_order}.png">⬇ Image</button>
+                <button class="iter-card-btn use-btn">Use this</button>
+            </div>
+        </div>
+        <img class="iter-img" src="/static/uploads/${imgFile}" alt="iteration ${iter.iteration_order}" />
+        <div class="iter-label">Iteration ${iter.iteration_order} of 3</div>
+    `;
+
+    // Download image button
+    card.querySelector('.dl-img-btn').addEventListener('click', e => {
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        const a = document.createElement('a');
+        a.href = btn.dataset.src;
+        a.download = btn.dataset.name;
+        a.click();
+        btn.textContent = '✓ Saved';
+        setTimeout(() => btn.textContent = '⬇ Image', 2000);
+    });
+
+    // Use this button — select for 3D conversion
+    card.querySelector('.use-btn').addEventListener('click', e => {
+        e.stopPropagation();
+        if (!S.locked) selectIteration(iter.iteration_id, iter.image_url);
+    });
+
+    chat.appendChild(card);
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ── RENDER VIEWER ──
+function renderSculptureViewer(glbPath, stlPath) {
+    const glbFile = fname(glbPath);
+    const stlFile = fname(stlPath);
+
+    el('viewer-box').innerHTML = `
+        <model-viewer
+            src="/static/uploads/${glbFile}"
+            alt="3D sculpture"
+            auto-rotate
+            camera-controls
+        ></model-viewer>
+    `;
+
+    el('dl-glb').onclick = () => {
+        const a = document.createElement('a');
+        a.href = `/static/uploads/${glbFile}`; a.download = 'sculpture.glb'; a.click();
+        el('dl-glb').textContent = 'Downloaded ✓';
+        setTimeout(() => el('dl-glb').textContent = 'Download GLB', 2000);
+    };
+    el('dl-stl').onclick = () => {
+        const a = document.createElement('a');
+        a.href = `/static/uploads/${stlFile}`; a.download = 'sculpture.stl'; a.click();
+        el('dl-stl').textContent = 'Downloaded ✓';
+        setTimeout(() => el('dl-stl').textContent = 'Download STL', 2000);
+    };
+
+    el('viewer').style.display = 'flex';
+}
+
+// ── UPDATE COUNTER ──
+function updateCounter(n) {
+    el('iter-counter').style.display = 'block';
+    el('iter-num').textContent = n;
+    if (n >= 3 || S.locked) {
+        el('gen-btn').disabled = true;
+        el('prompt').disabled = true;
+        el('prompt').placeholder = S.locked
+            ? 'Sculpture finalized — start a new conversation.'
+            : 'Limit reached — select an image and convert to 3D.';
+    }
+}
+
+// ── RESET ──
+function reset() {
+    S.genId = null; S.iterCount = 0; S.locked = false; S.selectedIterId = null;
+    el('welcome').style.display = 'flex';
+    el('chat').style.display = 'none';
+    el('chat').innerHTML = '';
+    el('viewer').style.display = 'none';
+    el('viewer-box').innerHTML = '';
+    el('convert-row').style.display = 'none';
+    el('iter-counter').style.display = 'none';
+    el('gen-btn').disabled = false;
+    el('prompt').disabled = false;
+    el('prompt').placeholder = 'Describe your sculpture...';
+    el('convert-btn').disabled = true;
+    el('selected-label').textContent = 'Select an image above to convert →';
+    document.querySelectorAll('.convo-item').forEach(i => i.classList.remove('active'));
+    el('new-btn').classList.add('active');
+}
+
+// ── LOAD GENERATION ──
+async function loadGen(id) {
+    S.genId = parseInt(id);
+    S.iterCount = 0; S.locked = false; S.selectedIterId = null;
+
+    el('welcome').style.display = 'none';
+    el('chat').innerHTML = '';
+    el('chat').style.display = 'flex';
+    el('viewer').style.display = 'none';
+    el('viewer-box').innerHTML = '';
+    el('convert-row').style.display = 'none';
+    el('iter-counter').style.display = 'none';
+    el('gen-btn').disabled = false;
+    el('prompt').disabled = false;
+    el('prompt').placeholder = 'Describe your sculpture...';
+    el('convert-btn').disabled = true;
+    el('selected-label').textContent = 'Select an image above to convert →';
+
+    const data = await api.generation(id);
+    data.iterations.forEach(iter => renderCard(iter));
+    S.iterCount = data.iterations.length;
+
+    if (S.iterCount > 0) {
+        updateCounter(S.iterCount);
+        if (!data.sculpture_url) {
+            el('convert-row').style.display = 'flex';
+        }
+    }
+
+    if (data.sculpture_url && data.stl_url) {
+        S.locked = true;
+        el('convert-row').style.display = 'none';
+        renderSculptureViewer(data.sculpture_url, data.stl_url);
+        updateCounter(S.iterCount);
+        // Disable all use buttons since sculpture exists
+        document.querySelectorAll('.use-btn').forEach(b => b.disabled = true);
+    }
+}
+
+// ── GENERATE ──
+async function generate() {
+    const prompt = el('prompt').value.trim();
+    if (!prompt) { showError('Please enter a prompt.'); return; }
+    if (S.loading) return;
+
+    S.loading = true;
+    el('gen-btn').disabled = true;
+    spinner(true, 'Generating image...');
+
+    try {
+        if (!S.genId) {
+            S.genId = await api.newGeneration();
+            el('welcome').style.display = 'none';
+            el('chat').style.display = 'flex';
+        }
+
+        const result = await api.iterate(S.genId, prompt);
+        renderCard(result);
+        S.iterCount++;
+        updateCounter(S.iterCount);
+        el('convert-row').style.display = 'flex';
+
+        if (S.iterCount === 1) {
+            const gens = await api.generations();
+            renderSidebar(gens);
+            document.querySelectorAll('.convo-item').forEach(i =>
+                i.classList.toggle('active', parseInt(i.dataset.id) === S.genId));
+            el('new-btn').classList.remove('active');
+        }
+
+        beep();
+        el('prompt').value = '';
+        el('prompt').style.height = 'auto';
+
+    } catch(e) {
+        showError(e.message || 'Something went wrong.');
+    } finally {
+        S.loading = false;
+        spinner(false);
+        if (S.iterCount < 3 && !S.locked) el('gen-btn').disabled = false;
+    }
+}
+
+// ── CONVERT ──
+async function convert() {
+    if (!S.selectedIterId) { showError('Please select an image first.'); return; }
+
+    el('convert-btn').disabled = true;
+    spinner(true, 'Converting to 3D...');
+
+    try {
+        const result = await api.sculpture(S.genId, S.selectedIterId);
+        S.locked = true;
+        el('convert-row').style.display = 'none';
+        document.querySelectorAll('.use-btn').forEach(b => b.disabled = true);
+        renderSculptureViewer(result.sculpture_url, result.stl_url);
+        updateCounter(S.iterCount);
+        beep();
+    } catch(e) {
+        showError('Sculpture generation failed.');
+        el('convert-btn').disabled = false;
+    } finally {
+        spinner(false);
+    }
+}
+
+// ── EVENTS ──
+el('theme-toggle').addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    el('theme-toggle').textContent = next === 'dark' ? '☀' : '☽';
+    localStorage.setItem('theme', next);
+});
+
+el('new-btn').addEventListener('click', reset);
+el('gen-btn').addEventListener('click', generate);
+el('convert-btn').addEventListener('click', convert);
+
+el('prompt').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); generate(); }
+});
+el('prompt').addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+// ── INIT ──
+async function init() {
+    const theme = localStorage.getItem('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    el('theme-toggle').textContent = theme === 'dark' ? '☀' : '☽';
+
+    await api.session();
+    const gens = await api.generations();
+    if (gens.length > 0) await loadGen(gens[0].generation_id);
+    renderSidebar(gens);
+}
+
+init();
+</script>
+</body>
+</html>

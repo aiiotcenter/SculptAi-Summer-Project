@@ -60,6 +60,7 @@ textarea {
 #app {
     display: flex;
     height: 100vh;
+    overflow: hidden;
 }
 
 /* ============================================================
@@ -170,13 +171,18 @@ textarea {
     flex-direction: column;
     overflow: hidden;
     position: relative;
+    min-height: 0;
 }
 
 /* ============================================================
    EMPTY STATE
    ============================================================ */
 #empty-state {
-    flex: 1;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -184,6 +190,7 @@ textarea {
     gap: 16px;
     padding: 40px;
     text-align: center;
+    pointer-events: none;
 }
 
 #empty-icon {
@@ -216,6 +223,7 @@ textarea {
     display: flex;
     flex-direction: column;
     gap: 24px;
+    min-height: 0;
 }
 
 .iteration-card {
@@ -238,8 +246,8 @@ textarea {
 .iteration-image {
     width: 100%;
     display: block;
-    max-height: 400px;
-    object-fit: cover;
+    object-fit: contain;
+    background: var(--bg-3);
 }
 
 .iteration-label {
@@ -257,10 +265,12 @@ textarea {
     flex-direction: column;
     gap: 12px;
     border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    max-height: 380px;
 }
 
 #model-viewer-container {
-    height: 300px;
+    height: 280px;
     background: var(--bg-3);
     border-radius: var(--radius);
     border: 1px solid var(--border);
@@ -301,6 +311,7 @@ textarea {
     padding: 12px 32px;
     color: var(--text-muted);
     font-size: 0.85rem;
+    flex-shrink: 0;
 }
 
 #spinner-ring {
@@ -324,6 +335,7 @@ textarea {
     flex-direction: column;
     gap: 10px;
     background: var(--bg);
+    flex-shrink: 0;
 }
 
 #iteration-counter {

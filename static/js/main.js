@@ -1,3 +1,6 @@
+// ============================================================
+// STATE
+// ============================================================
 const state = {
     sessionId: null,
     activeGenerationId: null,
@@ -6,91 +9,83 @@ const state = {
     isLoading: false
 };
 
+// ============================================================
+// API CALLS
+// ============================================================
+
 async function initSession() {
     const response = await fetch('/api/session', {
-         method: 'POST', 
-         credentials: 'include'
-        });
-    
+        method: 'POST',
+        credentials: 'include'
+    });
     const data = await response.text();
     state.sessionId = data.trim();
 }
 
-async function fetchGenerations(){
-    const response = await fetch('/api/session/generations',{
+async function fetchGenerations() {
+    const response = await fetch('/api/session/generations', {
         method: 'GET',
         credentials: 'include'
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
 }
 
 async function fetchGeneration(generationId) {
-    const response = await fetch(`/api/generation/${generationId}`,{
-       method: 'GET',
-       credentials: 'include' 
-    });
-
-    const data = await response.json();
-    return data;
     
+    const response = await fetch(`/api/generation/${generationId}`, {
+        method: 'GET',
+        credentials: 'include'
+    });
+    return await response.json();
 }
 
-async function createGeneration(){
-    const response = await fetch('/api/generation',{
+async function createGeneration() {
+    const response = await fetch('/api/generation', {
         method: 'POST',
         credentials: 'include'
     });
-
     const data = await response.text();
-    state.activeGenerationId = data.trim();
-    return data.trim();
+    return parseInt(data.trim());
 }
 
-async function createIteration(generationId, prompt){
-    const response = await fetch(`/api/generation/${generationId}/iterate`,{
+async function createIteration(generationId, prompt) {
+    const response = await fetch(`/api/generation/${generationId}/iterate`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: prompt }) 
+        body: JSON.stringify({ prompt })
     });
-
-    const data = await response.json();
-    return data;
+    return await response.json();
 }
 
-
-async function createSculpture(generationId,iterationId) {
+async function createSculpture(generationId, iterationId) {
     const response = await fetch(`/api/generation/${generationId}/sculpture`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ iteration_id: iterationId })
     });
-    const data = await response.json();
-    return data;
-    
+    return await response.json();
 }
 
-async function toggleFavorite(generationId){
-    const response = await fetch(`/api/generation/${generationId}/favorite`,{
+async function toggleFavorite(generationId) {
+    const response = await fetch(`/api/generation/${generationId}/favorite`, {
         method: 'PATCH',
         credentials: 'include'
     });
-    
-    const data = await response.json();
-    return data;
+    return await response.json();
 }
 
-async function deleteGeneration(generationId){
-    const response = await fetch(`/api/generation/${generationId}`,{
+async function deleteGeneration(generationId) {
+    await fetch(`/api/generation/${generationId}`, {
         method: 'DELETE',
         credentials: 'include'
-    })
-
+    });
 }
 
+// ============================================================
+// UI RENDERING
+// ============================================================
 
 function renderSidebar(generations) {
     const list = document.getElementById('conversations-list');
@@ -98,13 +93,10 @@ function renderSidebar(generations) {
 
     generations.forEach(gen => {
         const item = document.createElement('div');
-        
-        item.className = 'convo-item' + 
+        item.className = 'convo-item' +
             (gen.generation_id === state.activeGenerationId ? ' active' : '') +
             (gen.is_favorite ? ' favorited' : '');
-        
-            item.dataset.id = gen.generation_id;
-        
+        item.dataset.id = gen.generation_id;
         item.innerHTML = `
             <span class="convo-name">${gen.name}</span>
             <span class="convo-favorite">★</span>
@@ -112,7 +104,6 @@ function renderSidebar(generations) {
         list.appendChild(item);
     });
 }
-
 
 function renderIterations(iterations) {
     const chatArea = document.getElementById('chat-area');
@@ -158,10 +149,9 @@ function updateIterationCounter(count) {
 }
 
 function renderSculptureViewer(sculptureUrl, stlUrl) {
+    if (!glbPath || !stlPath) return;
     const viewerArea = document.getElementById('viewer-area');
     const container = document.getElementById('model-viewer-container');
-
-    // Get just the filename to build the correct URL
     const glbFilename = getFilename(sculptureUrl);
 
     container.innerHTML = `
@@ -170,9 +160,9 @@ function renderSculptureViewer(sculptureUrl, stlUrl) {
             alt="Generated 3D sculpture"
             auto-rotate
             camera-controls
-            style="width:100%; height:300px; background:var(--bg-3); border-radius:var(--radius);"
+            disable-zoom
+            style="width:100%; height:100%; background:var(--bg-3); border-radius:var(--radius);"
         ></model-viewer>
-        <p style="color:var(--accent);font-size:0.78rem;margin-top:8px;">✓ Conversation complete</p>
     `;
 
     const glbBtn = document.getElementById('download-glb');
@@ -189,7 +179,7 @@ function renderSculptureViewer(sculptureUrl, stlUrl) {
 
     stlBtn.onclick = () => {
         const a = document.createElement('a');
-        a.href = stlUrl;
+        a.href = `/static/uploads/${getFilename(stlUrl)}`;
         a.download = 'sculpture.stl';
         a.click();
         stlBtn.textContent = 'Downloaded ✓';
@@ -200,8 +190,8 @@ function renderSculptureViewer(sculptureUrl, stlUrl) {
     viewerArea.style.display = 'flex';
     viewerArea.style.transition = 'opacity 0.4s ease';
     setTimeout(() => viewerArea.style.opacity = '1', 10);
+    
 }
-
 
 function showError(message) {
     let errorEl = document.getElementById('error-msg');
@@ -228,9 +218,7 @@ function playDoneSound() {
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
         osc.start(ctx.currentTime);
         osc.stop(ctx.currentTime + 0.4);
-    } catch (e) {
-        // Web Audio not supported — silently skip
-    }
+    } catch (e) {}
 }
 
 function resetToEmptyState() {
@@ -256,70 +244,29 @@ function getFilename(fullPath) {
     return fullPath.split(/[\\/]/).pop();
 }
 
+// ============================================================
+// CORE ACTIONS
+// ============================================================
 
-async function handleGenerate(){
-    const promptInput = document.getElementById('prompt-input');
-    const prompt = promptInput.value.trim();
-    
-    if (!prompt){ showError('Please enter a prompt.'); return;}
-    if (state.isLoading) return;
-    
-    state.isLoading = true;
-    document.getElementById('generate-btn').disabled = true;
-    setSpinner(true, 'Getting image');
-    
-    
-    try{
-        if (!state.activeGenerationId){
-            state.activeGenerationId = await createGeneration();
-            document.getElementById('empty-state').style.display = 'none';
-            document.getElementById('chat-area').style.display = 'flex';
-        }
-        const result = await createIteration(state.activeGenerationId, prompt);
-
-        if (result) {
-            renderIterationCard(result);
-            state.iterationCount++;
-            updateIterationCounter(state.iterationCount);
-            document.getElementById('action-buttons').style.display = 'flex';
-
-            if (state.iterationCount === 1){
-                const gens = await fetchGenerations();
-                renderSidebar(gens);
-            }
-            playDoneSound();
-            promptInput.value = '';
-        }
-    }      
-    finally {
-        state.isLoading = false;
-        setSpinner(false);
-        if (state.iterationCount < 3 && !state.isLocked) {
-            document.getElementById('generate-btn').disabled = false;
-        }
-    }
-}
-
-/**
- * Loads an existing generation into the main area.
- * Fetches full details including iterations and renders them.
- */
 async function loadGeneration(generationId) {
     state.activeGenerationId = parseInt(generationId);
+    state.iterationCount = 0;
+    state.isLocked = false;
 
-    // Update sidebar highlights
-    document.getElementById('new-conversation').classList.remove('active');
-    document.querySelectorAll('.convo-item').forEach(item => {
-        item.classList.toggle('active', parseInt(item.dataset.id) === state.activeGenerationId);
-    });
-
-    // Show chat area, hide empty state
+    // Reset everything
     document.getElementById('empty-state').style.display = 'none';
+    document.getElementById('viewer-area').style.display = 'none';
+    document.getElementById('viewer-area').style.opacity = '0';
+    document.getElementById('action-buttons').style.display = 'none';
+    document.getElementById('iteration-counter').style.display = 'none';
+    document.getElementById('chat-area').innerHTML = '';
     document.getElementById('chat-area').style.display = 'flex';
+    document.getElementById('generate-btn').disabled = false;
+    document.getElementById('prompt-input').disabled = false;
+    document.getElementById('prompt-input').placeholder = 'Describe your sculpture...';
 
     const data = await fetchGeneration(generationId);
 
-    // Render iterations
     renderIterations(data.iterations);
     state.iterationCount = data.iterations.length;
 
@@ -327,12 +274,10 @@ async function loadGeneration(generationId) {
         updateIterationCounter(state.iterationCount);
     }
 
-    // Show convert button if iterations exist but no sculpture yet
     if (data.iterations.length > 0 && !data.sculpture_url) {
         document.getElementById('action-buttons').style.display = 'flex';
     }
 
-    // Show sculpture viewer if already converted
     if (data.sculpture_url) {
         state.isLocked = true;
         document.getElementById('action-buttons').style.display = 'none';
@@ -341,14 +286,56 @@ async function loadGeneration(generationId) {
     }
 }
 
-/**
- * Handles the Convert to 3D button click.
- * Uses the most recently generated iteration's image.
- */
+async function handleGenerate() {
+    const promptInput = document.getElementById('prompt-input');
+    const prompt = promptInput.value.trim();
+
+    if (!prompt) { showError('Please enter a prompt.'); return; }
+    if (state.isLoading) return;
+
+    state.isLoading = true;
+    document.getElementById('generate-btn').disabled = true;
+    setSpinner(true, 'Generating image...');
+
+    try {
+        if (!state.activeGenerationId) {
+            state.activeGenerationId = await createGeneration();
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('chat-area').style.display = 'flex';
+        }
+
+        const result = await createIteration(state.activeGenerationId, prompt);
+
+        if (result) {
+            renderIterationCard(result);
+            state.iterationCount++;
+            updateIterationCounter(state.iterationCount);
+            document.getElementById('action-buttons').style.display = 'flex';
+
+            if (state.iterationCount === 1) {
+                const gens = await fetchGenerations();
+                renderSidebar(gens);
+                // highlight the new active item
+                document.querySelectorAll('.convo-item').forEach(item => {
+                    item.classList.toggle('active', parseInt(item.dataset.id) === state.activeGenerationId);
+                });
+            }
+
+            playDoneSound();
+            promptInput.value = '';
+        }
+    } finally {
+        state.isLoading = false;
+        setSpinner(false);
+        if (state.iterationCount < 3 && !state.isLocked) {
+            document.getElementById('generate-btn').disabled = false;
+        }
+    }
+}
+
 async function handleConvert() {
     if (!state.activeGenerationId) return;
 
-    // Get the last iteration card's ID
     const cards = document.querySelectorAll('.iteration-card');
     if (!cards.length) return;
     const lastCard = cards[cards.length - 1];
@@ -379,7 +366,6 @@ async function handleConvert() {
 // EVENT LISTENERS
 // ============================================================
 
-// Theme toggle — flips between dark/light and saves preference
 document.getElementById('theme-toggle').addEventListener('click', () => {
     const html = document.documentElement;
     const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -388,15 +374,12 @@ document.getElementById('theme-toggle').addEventListener('click', () => {
     localStorage.setItem('theme', next);
 });
 
-// New conversation button — resets to empty state
 document.getElementById('new-conversation').addEventListener('click', () => {
     resetToEmptyState();
 });
 
-// Generate button
 document.getElementById('generate-btn').addEventListener('click', handleGenerate);
 
-// Ctrl+Enter submits prompt (convenience shortcut)
 document.getElementById('prompt-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.ctrlKey) {
         e.preventDefault();
@@ -404,22 +387,17 @@ document.getElementById('prompt-input').addEventListener('keydown', (e) => {
     }
 });
 
-// Auto-resize textarea as user types
 document.getElementById('prompt-input').addEventListener('input', function () {
     this.style.height = 'auto';
     this.style.height = Math.min(this.scrollHeight, 120) + 'px';
 });
 
-// Convert to 3D button
 document.getElementById('convert-btn').addEventListener('click', handleConvert);
 
-// Sidebar click delegation — handles conversation clicks, favorite toggles, and right-click delete
-// Using event delegation: one listener on the parent instead of one per item
 document.getElementById('conversations-list').addEventListener('click', async (e) => {
     const item = e.target.closest('.convo-item');
     if (!item) return;
 
-    // Star clicked — toggle favorite
     if (e.target.classList.contains('convo-favorite')) {
         e.stopPropagation();
         const id = parseInt(item.dataset.id);
@@ -428,14 +406,17 @@ document.getElementById('conversations-list').addEventListener('click', async (e
         return;
     }
 
-    // Item clicked — load that generation
     const id = parseInt(item.dataset.id);
     if (id !== state.activeGenerationId) {
         await loadGeneration(id);
+        // Update sidebar highlights after loading
+        document.querySelectorAll('.convo-item').forEach(i => {
+            i.classList.toggle('active', parseInt(i.dataset.id) === state.activeGenerationId);
+        });
+        document.getElementById('new-conversation').classList.remove('active');
     }
 });
 
-// Right-click on sidebar item — delete conversation
 document.getElementById('conversations-list').addEventListener('contextmenu', async (e) => {
     e.preventDefault();
     const item = e.target.closest('.convo-item');
@@ -456,24 +437,25 @@ document.getElementById('conversations-list').addEventListener('contextmenu', as
     renderSidebar(gens);
 });
 
+// ============================================================
+// INIT
+// ============================================================
 
 async function init() {
-    // Restore saved theme
     const savedTheme = localStorage.getItem('theme') || 'dark';
     document.documentElement.setAttribute('data-theme', savedTheme);
     document.getElementById('theme-toggle').textContent = savedTheme === 'dark' ? '☀' : '☽';
 
-    // Init session
     await initSession();
 
-    // Load sidebar
     const generations = await fetchGenerations();
-    renderSidebar(generations);
 
-    // Auto-load most recent generation if any exist
     if (generations.length > 0) {
         await loadGeneration(generations[0].generation_id);
     }
+
+    // Render sidebar AFTER loadGeneration so activeGenerationId is set correctly
+    renderSidebar(generations);
 }
 
 init();

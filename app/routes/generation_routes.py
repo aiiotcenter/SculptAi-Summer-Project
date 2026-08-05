@@ -3,6 +3,7 @@ from app.models.generation import Generation
 from app.models.session import Session
 from app.db import db
 from app.models.iteration import Iteration
+from app.services.meshy_service import generate_sculpture
 
 generation_bp = bp('generation',__name__)
 
@@ -45,6 +46,7 @@ def generations(generation_id):
     "generation_id": generation.generation_ID,
     "name": generation.name,
     "sculpture_url": generation.sculpture_url,
+    "stl_url": generation.stl_url,
     "is_favorite": generation.is_favorite,
     "iterations": iterations_list
 }

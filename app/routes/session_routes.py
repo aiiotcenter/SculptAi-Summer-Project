@@ -24,7 +24,7 @@ def new_session():
         db.session.commit()
 
         response = make_response(session_id)
-        response.set_cookie('session_id', session_id)
+        response.set_cookie('session_id', session_id,max_age=60*60*24*30, httponly=True)
         return response
 
     else:
