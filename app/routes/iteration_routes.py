@@ -20,7 +20,7 @@ def new_iteration(generation_id):
         if generation.sculpture_url != None:
             abort(403, "Sculpture has already been designed.")
 
-        elif count >= 3:
+        elif count >= 3:    
             abort(403, 'Image generation limit reached')
 
         data = request.get_json()

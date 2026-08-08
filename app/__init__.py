@@ -6,8 +6,7 @@ from app.routes.generation_routes import generation_bp
 from app.routes.iteration_routes import iteartion_bp
 
 
-def create_app():
-    
+def create_app(): 
 
     app = Flask('ai-scuplture-generation')
     app.config.from_object(Config)
