@@ -12,6 +12,7 @@ def new_generation():
 
     session_id = request.cookies.get('session_id')
     
+    
     if session_id == None:
         abort(400)       
     
