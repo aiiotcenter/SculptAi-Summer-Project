@@ -1,6 +1,7 @@
 import os
 import time
 import base64
+import mimetypes
 import requests
 from app.config import Config
 
@@ -24,7 +25,8 @@ def image_to_base64(image_path):
     """
     with open(image_path, "rb") as f:
         encoded = base64.b64encode(f.read()).decode("utf-8")
-    return f"data:image/png;base64,{encoded}"
+    mime = mimetypes.guess_type(image_path)[0] or "image/png"  # uploads can be JPG
+    return f"data:{mime};base64,{encoded}"
 
 def poll_task(endpoint, task_id, interval=5, timeout=300):
     """

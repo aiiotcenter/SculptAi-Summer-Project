@@ -60,7 +60,6 @@ ai-sculpture-generator/
 │   │   └── iteration_routes.py
 │   └── services/
 │       ├── meshy_service.py  # All Meshy API logic
-│       ├── gemini_service.py # Mockup used during development
 │       ├── ai_provider.py    # Provider interface
 │       └── file_storage.py  # Local file handling
 ├── static/
