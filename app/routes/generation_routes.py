@@ -3,7 +3,9 @@ from app.models.generation import Generation
 from app.models.session import Session
 from app.db import db
 from app.models.iteration import Iteration
-from app.services.meshy_service import generate_sculpture
+from app.services.meshy_service import generate_sculpture, get_uploads_dir
+import os
+import uuid
 
 generation_bp = bp('generation',__name__)
 
@@ -49,6 +51,7 @@ def generations(generation_id):
     "sculpture_url": generation.sculpture_url,
     "stl_url": generation.stl_url,
     "is_favorite": generation.is_favorite,
+    "source_image_url": generation.source_image_url,
     "iterations": iterations_list
 }
 
@@ -101,14 +104,49 @@ def create_sculpture(generation_id):
     if iteration is None:
         abort(404)
 
-    from app.services.meshy_service import generate_sculpture
-    result = generate_sculpture(iteration.image_url)
+    return save_sculpture(generation, iteration.image_url)
 
+
+@generation_bp.route('/api/generation/<int:generation_id>/upload', methods=['POST'])
+def upload_image(generation_id):
+    """User's own PNG/JPG skips image generation and goes straight to 3D."""
+    generation = Generation.query.get(generation_id)
+
+    if generation is None:
+        abort(404)
+
+    if generation.sculpture_url or Iteration.query.filter_by(generation_ID=generation_id).count():
+        return {"error": "Images can only be uploaded to a new, empty sculpture."}, 409
+
+    file = request.files.get('image')
+    if file is None or not file.filename:
+        return {"error": "No image was sent."}, 400
+
+    original_name, extension = os.path.splitext(file.filename)
+    extension = extension.lower()
+    if extension not in ('.png', '.jpg', '.jpeg'):
+        return {"error": "Only PNG and JPG images are allowed."}, 400
+
+    # Never use the user's file name on disk: names like "../../app/config.py" could overwrite files.
+    path = os.path.join(get_uploads_dir(), f"{uuid.uuid4()}{extension}")
+    file.save(path)
+
+    generation.name = original_name[:50]
+    return save_sculpture(generation, path)
+
+
+def save_sculpture(generation, image_path):
+    """Shared by both routes: run image-to-3D and record the result on the generation."""
+    result = generate_sculpture(image_path)
+
+    generation.source_image_url = image_path
     generation.sculpture_url = result['sculpture_url']
     generation.stl_url = result['stl_url']
+    generation.sculpted_at = db.func.now()
     db.session.commit()
 
     return {
         "sculpture_url": result['sculpture_url'],
-        "stl_url": result['stl_url']
+        "stl_url": result['stl_url'],
+        "source_image_url": image_path
     }

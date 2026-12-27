@@ -124,6 +124,13 @@
         #welcome-icon { font-size: 2.8rem; color: var(--accent); opacity: 0.65; }
         #welcome h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.45rem; font-weight: 500; }
         #welcome p { color: var(--muted); font-size: 0.88rem; max-width: 360px; line-height: 1.6; }
+        #drop-zone {
+            margin-top: 10px; padding: 18px 26px; max-width: 360px;
+            border: 2px dashed var(--border); border-radius: var(--r);
+            color: var(--muted); font-size: 0.84rem; cursor: pointer;
+            transition: border-color 0.15s, color 0.15s;
+        }
+        #drop-zone:hover, #drop-zone:focus-visible, #drop-zone.drag-over { border-color: var(--accent); color: var(--text); }
 
         /* ── CHAT ── */
         #chat {
@@ -275,6 +282,10 @@
             <div id="welcome-icon">◈</div>
             <h2>What would you like to sculpt today?</h2>
             <p>Describe anything — a creature, object, or scene — and watch it come to life in 3D.</p>
+            <div id="drop-zone" role="button" tabindex="0">
+                Already have a picture? Drop a PNG or JPG here, or click to choose one (max 10 MB).
+            </div>
+            <input type="file" id="file-input" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden>
         </div>
 
         <div id="chat"></div>
@@ -321,6 +332,9 @@ const S = {
 
 const el = id => document.getElementById(id);
 const fname = path => path.split(/[\\/]/).pop();
+// Names/prompts are user text: escape before putting into innerHTML, or a file named
+// "<img src=x onerror=...>.png" would run code in the page.
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ── API ──
 const api = {
@@ -356,6 +370,18 @@ const api = {
             body: JSON.stringify({ iteration_id: iterId })
         });
         if (!r.ok) throw new Error('Sculpture generation failed');
+        return r.json();
+    },
+    async upload(genId, file) {
+        const form = new FormData();
+        form.append('image', file);
+        const r = await fetch(`/api/generation/${genId}/upload`, {
+            method: 'POST', credentials: 'include', body: form
+        });
+        if (!r.ok) {
+            const data = await r.json().catch(() => ({}));
+            throw new Error(data.error || 'Upload failed.');
+        }
         return r.json();
     },
     async favorite(id) {
@@ -429,7 +455,7 @@ function renderSidebar(gens) {
             (g.is_favorite ? ' starred' : '');
         item.dataset.id = g.generation_id;
         item.innerHTML = `
-            <span class="convo-name">${g.name || 'Untitled'}</span>
+            <span class="convo-name">${esc(g.name || 'Untitled')}</span>
             <div class="convo-actions">
                 <button class="convo-action-btn convo-star-btn" title="Favorite">★</button>
                 <button class="convo-action-btn convo-trash-btn" title="Delete">🗑</button>
@@ -477,7 +503,7 @@ function renderCard(iter) {
 
     card.innerHTML = `
         <div class="iter-header">
-            <div class="iter-prompt">"${iter.prompt}"</div>
+            <div class="iter-prompt">"${esc(iter.prompt)}"</div>
             <div class="iter-card-actions">
                 <button class="iter-card-btn dl-img-btn" data-src="/static/uploads/${imgFile}" data-name="iteration-${iter.iteration_order}.png">⬇ Image</button>
                 <button class="iter-card-btn use-btn">Use this</button>
@@ -507,6 +533,17 @@ function renderCard(iter) {
 
     chat.appendChild(card);
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ── RENDER UPLOADED IMAGE ──
+function renderUploadCard(imagePath) {
+    const card = document.createElement('div');
+    card.className = 'iter-card';
+    card.innerHTML = `
+        <div class="iter-header"><div class="iter-prompt">Your uploaded image</div></div>
+        <img class="iter-img" src="/static/uploads/${fname(imagePath)}" alt="uploaded image" />
+    `;
+    el('chat').appendChild(card);
 }
 
 // ── RENDER VIEWER ──
@@ -591,6 +628,7 @@ async function loadGen(id) {
 
     const data = await api.generation(id);
     data.iterations.forEach(iter => renderCard(iter));
+    if (!data.iterations.length && data.source_image_url) renderUploadCard(data.source_image_url);
     S.iterCount = data.iterations.length;
 
     if (S.iterCount > 0) {
@@ -607,6 +645,7 @@ async function loadGen(id) {
         updateCounter(S.iterCount);
         // Disable all use buttons since sculpture exists
         document.querySelectorAll('.use-btn').forEach(b => b.disabled = true);
+        if (!S.iterCount) el('iter-counter').style.display = 'none';  // uploads have no iterations
     }
 }
 
@@ -676,6 +715,57 @@ async function convert() {
         spinner(false);
     }
 }
+
+// ── UPLOAD (skips image generation, straight to 3D) ──
+async function uploadImage(file) {
+    if (!file || S.loading) return;
+    if (!/\.(png|jpe?g)$/i.test(file.name)) { showError('Only PNG and JPG images are allowed.'); return; }
+    if (file.size > 10 * 1024 * 1024) { showError('Image is too big (max 10 MB).'); return; }
+
+    S.loading = true;
+    el('gen-btn').disabled = true;
+    spinner(true, 'Converting your image to 3D...');
+
+    try {
+        if (!S.genId) S.genId = await api.newGeneration();
+        const result = await api.upload(S.genId, file);
+
+        S.locked = true;
+        el('welcome').style.display = 'none';
+        el('chat').style.display = 'flex';
+        renderUploadCard(result.source_image_url);
+        renderSculptureViewer(result.sculpture_url, result.stl_url);
+        el('prompt').disabled = true;
+        el('prompt').placeholder = 'Sculpture finalized — start a new conversation.';
+
+        renderSidebar(await api.generations());
+        el('new-btn').classList.remove('active');
+        beep();
+    } catch(e) {
+        showError(e.message || 'Upload failed.');
+        el('gen-btn').disabled = false;
+    } finally {
+        S.loading = false;
+        spinner(false);
+        el('file-input').value = '';  // lets the same file be picked again after an error
+    }
+}
+
+el('drop-zone').addEventListener('click', () => el('file-input').click());
+el('drop-zone').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el('file-input').click(); }
+});
+el('file-input').addEventListener('change', e => uploadImage(e.target.files[0]));
+el('drop-zone').addEventListener('dragover', e => { e.preventDefault(); el('drop-zone').classList.add('drag-over'); });
+el('drop-zone').addEventListener('dragleave', () => el('drop-zone').classList.remove('drag-over'));
+el('drop-zone').addEventListener('drop', e => {
+    e.preventDefault();
+    el('drop-zone').classList.remove('drag-over');
+    uploadImage(e.dataTransfer.files[0]);
+});
+// A file dropped anywhere else would make the browser leave the page to open it.
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
 
 // ── EVENTS ──
 el('theme-toggle').addEventListener('click', () => {
